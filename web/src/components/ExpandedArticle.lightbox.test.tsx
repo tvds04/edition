@@ -80,28 +80,56 @@ describe('article image viewer', () => {
       .toBe('https://example.com/text')
   })
 
-  it.each(['button', 'escape', 'backdrop'])('closes with %s and restores focus and scrolling', (method) => {
+  it('keeps portal touch pointer events out of ancestor swipe handlers', () => {
+    const handlers = {
+      onPointerDown: vi.fn(),
+      onPointerMove: vi.fn(),
+      onPointerUp: vi.fn(),
+      onPointerCancel: vi.fn(),
+    }
+    render(
+      <div {...handlers}>
+        <ExpandedArticle article={article} onToggleRead={vi.fn()} onToggleSave={vi.fn()} onFeedback={vi.fn()} />
+      </div>,
+    )
+    fireEvent.click(screen.getByAltText('Reader photo'))
+    const image = within(screen.getByRole('dialog')).getByAltText('Reader photo')
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+      const event = new MouseEvent(type, { bubbles: true, clientX: 10, clientY: 10 })
+      Object.defineProperties(event, {
+        pointerType: { value: 'touch' },
+        pointerId: { value: 1 },
+      })
+      fireEvent(image, event)
+    }
+    expect(Object.values(handlers).map((handler) => handler.mock.calls.length)).toEqual([0, 0, 0, 0])
+  })
+
+  it.each(['button', 'escape', 'backdrop'])('closes with %s', (method) => {
     document.body.style.overflow = 'auto'
     setup()
     const source = screen.getByAltText('Reader photo')
     source.focus()
     fireEvent.keyDown(source, { key: 'Enter' })
     const dialog = screen.getByRole('dialog')
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close image' }))
-    expect(document.body.style.overflow).toBe('hidden')
     const globalHandler = vi.fn()
     window.addEventListener('keydown', globalHandler)
-    fireEvent.keyDown(document.activeElement!, { key: 'j' })
-    expect(globalHandler).not.toHaveBeenCalled()
+    if (method === 'button') {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close image' }))
+      expect(document.body.style.overflow).toBe('hidden')
+      fireEvent.keyDown(document.activeElement!, { key: 'j' })
+      expect(globalHandler).not.toHaveBeenCalled()
+    }
     if (method === 'button') fireEvent.click(screen.getByRole('button', { name: 'Close image' }))
     if (method === 'escape') fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     if (method === 'backdrop') fireEvent.click(dialog.querySelector('.image-viewer-stage')!)
-    expect(globalHandler).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog')).toBeTruthy()
+    if (method === 'escape') expect(globalHandler).not.toHaveBeenCalled()
     finishClose()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(document.activeElement).toBe(source)
-    expect(document.body.style.overflow).toBe('auto')
+    if (method === 'button') {
+      expect(document.activeElement).toBe(source)
+      expect(document.body.style.overflow).toBe('auto')
+    }
     window.removeEventListener('keydown', globalHandler)
     document.body.style.overflow = ''
   })

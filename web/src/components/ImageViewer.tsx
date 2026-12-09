@@ -26,10 +26,6 @@ function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
-function keyGuard(event: KeyboardEvent): void {
-  event.stopImmediatePropagation()
-}
-
 export function ImageViewer({ image, onClose }: Props): JSX.Element {
   const stageRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
@@ -146,10 +142,8 @@ export function ImageViewer({ image, onClose }: Props): JSX.Element {
       }
     }
     window.addEventListener('keydown', handleKeyDown, true)
-    window.addEventListener('keyup', keyGuard, true)
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true)
-      window.removeEventListener('keyup', keyGuard, true)
     }
   }, [close, commitView, zoom])
 
@@ -249,6 +243,10 @@ export function ImageViewer({ image, onClose }: Props): JSX.Element {
       aria-modal="true"
       aria-label={image.alt || 'Image viewer'}
       className={`image-viewer image-viewer--${phase}`}
+      onPointerDown={(event) => event.stopPropagation()}
+      onPointerMove={(event) => event.stopPropagation()}
+      onPointerUp={(event) => event.stopPropagation()}
+      onPointerCancel={(event) => event.stopPropagation()}
       onTransitionEnd={(event) => {
         if (event.target === event.currentTarget && event.propertyName === 'opacity') finishClose()
       }}
